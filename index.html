@@ -556,7 +556,7 @@ function updBar(id){
   if(id!=='result')$('#saveKey').hidden=true;
   $('#toBatch').hidden=!(curItem&&batch.length&&(id==='result'||id==='adjust'));
 }
-function show(id){SECTIONS.forEach(s=>$('#'+s).hidden=(s!==id));updBar(id);window.scrollTo(0,0);}
+function show(id){SECTIONS.forEach(s=>$('#'+s).hidden=(s!==id));updBar(id);window.scrollTo(0,0);track(id);}
 function homeErr(msg){const e=$('#camErr');e.hidden=!msg;e.textContent=msg||'';}
 
 /* ============ صفحهٔ اصلی ============ */
@@ -1110,6 +1110,44 @@ $('#bCsv').onclick=()=>{
   a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='natayej.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 };
+
+/* ============ دکمهٔ برگشت گوشی: بازگشت به مرحلهٔ قبل ============ */
+let nav=[{id:'home'}],sentinel=false;
+function track(id){
+  const e={id:id,mode:mode,item:curItem};
+  const i=nav.findIndex(x=>x.id===id);
+  if(i>=0)nav.splice(i,nav.length-i,e);else nav.push(e);
+  ensureSentinel();
+}
+function ensureSentinel(){
+  if(sentinel)return;
+  try{history.pushState({omr:1},'');sentinel=true;}catch(e){}
+}
+try{history.replaceState({omr:0},'');}catch(e){}
+['pointerdown','touchend','keydown'].forEach(t=>window.addEventListener(t,ensureSentinel,{once:true,capture:true}));
+function restoreStep(t){
+  mode=t.mode;curItem=t.item;
+  if(t.id==='home'){refreshHome();show('home');}
+  else if(t.id==='batch'){renderBatch();show('batch');}
+  else if(t.id==='adjust'){
+    if(curItem)adjustItem();else enterAdjust();
+  }
+  else if(t.id==='tplEdit'){show('tplEdit');tplRefresh();}
+  else if(t.id==='result'){
+    if(curItem){setActive(curItem);autoUsed=true;}else analyze();
+    render();show('result');
+  }
+  else{refreshHome();show('home');}
+}
+window.addEventListener('popstate',()=>{
+  if(!sentinel)return;
+  if(nav.length<=1){sentinel=false;history.back();return;}   // در صفحهٔ اصلی: خروج
+  stopCam();
+  nav.pop();
+  while(nav.length>1&&nav[nav.length-1].id==='cam')nav.pop();
+  try{history.pushState({omr:1},'');}catch(e){}
+  restoreStep(nav[nav.length-1]);
+});
 
 refreshHome();
 updBar('home');
